@@ -462,6 +462,54 @@ topic (1) ──< memo (N)        memo.topic_id → topic.id
 
 ## 프로젝트 구조
 
+### 아키텍처 구조도
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 260}}}%%
+flowchart TB
+    agents["에이전트 · 외부 프로그램"]
+    mcpc["MCP 클라이언트<br/>Claude Code · Codex"]
+    human["사람 (브라우저)"]
+
+    subgraph app["Spring Boot 서버 · com.memolake"]
+        filters["common/web/<br/>HttpSecurityFilter · RequestLoggingFilter"]
+        subgraph interfaces["interfaces/"]
+            rest["rest/<br/>TopicController · MemoController<br/>REST API /api/topic"]
+            mcp["mcp/<br/>MemoLakeMcpTools (7개 도구)<br/>Streamable HTTP /mcp"]
+            web["web/<br/>WebController · MarkdownRenderer<br/>Thymeleaf 화면 /web"]
+        end
+        subgraph application["application/"]
+            svc["TopicService · MemoService<br/>모든 비즈니스 규칙 · NameRules · Paging"]
+        end
+        subgraph domain["domain/"]
+            topic["topic/<br/>Topic · TopicRepository"]
+            memo["memo/<br/>Memo · MemoRepository (행 잠금 쿼리)"]
+        end
+        exc["common/exception/<br/>ErrorCode · MemoLakeException<br/>REST · MCP · 웹 공통 오류"]
+    end
+
+    db[("H2 (dev) / PostgreSQL (prod)<br/>Flyway 마이그레이션")]
+
+    agents --> filters
+    mcpc --> filters
+    human --> filters
+    filters --> rest
+    filters --> mcp
+    filters --> web
+    rest --> svc
+    mcp --> svc
+    web --> svc
+    svc --> topic
+    svc --> memo
+    svc -.-> exc
+    topic --> db
+    memo --> db
+```
+
+화살표는 호출 방향입니다. REST·MCP·웹 세 인터페이스가 같은 서비스 계층을 직접 호출하고, 오류 코드는 `common/exception`을 함께 씁니다(점선).
+
+### 디렉터리 구조
+
 ```text
 src/main/java/com/memolake/
 ├── MemoLakeApplication.java
